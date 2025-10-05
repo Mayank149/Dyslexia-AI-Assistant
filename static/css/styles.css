@@ -522,11 +522,56 @@ body {
 }
 
 .dyslexia-friendly .text-box {
+    font-family: var(--font-dyslexia) !important;
     font-weight: 500 !important;
+    letter-spacing: 0.12em !important;
+    word-spacing: 0.25em !important;
+    line-height: 1.9 !important;
+    font-size: 1.1em !important;
+    color: var(--text-primary) !important;
+    background-color: #fefefe !important;
+    border: 2px solid var(--accent-blue) !important;
 }
 
 .dyslexia-friendly .text-box::first-letter {
     font-weight: 700 !important;
+    font-size: 1.2em !important;
+}
+
+.dyslexia-friendly .text-box::placeholder {
+    font-family: var(--font-dyslexia) !important;
+    letter-spacing: 0.1em !important;
+    word-spacing: 0.2em !important;
+}
+
+/* Enhanced dyslexia-friendly text styling */
+.dyslexia-friendly .text-box {
+    text-shadow: 0.5px 0.5px 0px rgba(0, 0, 0, 0.1) !important;
+    text-rendering: optimizeLegibility !important;
+    -webkit-font-smoothing: antialiased !important;
+    -moz-osx-font-smoothing: grayscale !important;
+}
+
+/* Apply dyslexia-friendly styles to all text elements */
+.dyslexia-friendly .text-label,
+.dyslexia-friendly .help-text,
+.dyslexia-friendly .status-message,
+.dyslexia-friendly h1,
+.dyslexia-friendly h2,
+.dyslexia-friendly h3,
+.dyslexia-friendly p {
+    font-family: var(--font-dyslexia) !important;
+    letter-spacing: 0.08em !important;
+    word-spacing: 0.15em !important;
+    line-height: 1.7 !important;
+}
+
+/* Dyslexia-friendly button text */
+.dyslexia-friendly .control-btn span,
+.dyslexia-friendly .process-btn .btn-text {
+    font-family: var(--font-dyslexia) !important;
+    letter-spacing: 0.05em !important;
+    word-spacing: 0.1em !important;
 }
 
 /* Responsive Design */

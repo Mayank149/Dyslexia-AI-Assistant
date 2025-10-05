@@ -41,11 +41,6 @@ A web application that simplifies complex text using AI to help people with dysl
 4. **Use TTS buttons** to hear the text read aloud
 5. **Toggle "Dyslexia-Friendly"** for enhanced readability
 
-## Keyboard Shortcuts
-
-- `Ctrl/Cmd + Enter`: Simplify text
-- `Ctrl/Cmd + K`: Toggle dyslexia-friendly mode
-- `Ctrl/Cmd + Shift + S`: Stop text-to-speech
 
 ## API
 

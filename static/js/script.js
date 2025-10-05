@@ -118,7 +118,27 @@ class TextSimplifier {
             this.ttsOutputBtn.disabled = true;
             this.ttsInputBtn.title = 'Text-to-speech not supported in this browser';
             this.ttsOutputBtn.title = 'Text-to-speech not supported in this browser';
+        } else {
+            // Log available voices for debugging
+            this.logAvailableVoices();
         }
+    }
+
+    logAvailableVoices() {
+        // Wait for voices to load (they might not be available immediately)
+        const loadVoices = () => {
+            const voices = this.speechSynthesis.getVoices();
+            if (voices.length > 0) {
+                console.log('Available TTS voices:');
+                voices.forEach((voice, index) => {
+                    console.log(`${index + 1}. ${voice.name} (${voice.lang}) - ${voice.default ? 'Default' : 'Available'}`);
+                });
+            } else {
+                // Try again after a short delay
+                setTimeout(loadVoices, 100);
+            }
+        };
+        loadVoices();
     }
 
     async simplifyText() {
@@ -221,20 +241,56 @@ class TextSimplifier {
 
         this.currentUtterance = new SpeechSynthesisUtterance(text);
         
-        // Configure speech settings
-        this.currentUtterance.rate = 0.9;
-        this.currentUtterance.pitch = 1;
-        this.currentUtterance.volume = 0.8;
+        // Configure speech settings for more natural sound
+        this.currentUtterance.rate = 0.85;  // Slightly slower for better comprehension
+        this.currentUtterance.pitch = 0.95; // Slightly lower pitch for warmth
+        this.currentUtterance.volume = 0.9; // Higher volume for clarity
         
-        // Try to use a natural voice
+        // Try to use the most natural voice available
         const voices = this.speechSynthesis.getVoices();
-        const naturalVoice = voices.find(voice => 
-            voice.lang.startsWith('en') && 
-            (voice.name.includes('Natural') || voice.name.includes('Enhanced'))
-        );
+        let selectedVoice = null;
         
-        if (naturalVoice) {
-            this.currentUtterance.voice = naturalVoice;
+        // Priority order for voice selection (most natural first)
+        const voicePreferences = [
+            // Google Cloud voices (most natural)
+            voice => voice.name.includes('Google') && voice.name.includes('Neural'),
+            voice => voice.name.includes('Google') && voice.name.includes('Wavenet'),
+            voice => voice.name.includes('Google'),
+            
+            // Microsoft voices
+            voice => voice.name.includes('Microsoft') && voice.name.includes('Neural'),
+            voice => voice.name.includes('Microsoft'),
+            
+            // Amazon Polly voices
+            voice => voice.name.includes('Amazon') && voice.name.includes('Neural'),
+            voice => voice.name.includes('Amazon'),
+            
+            // Apple voices
+            voice => voice.name.includes('Samantha') || voice.name.includes('Alex'),
+            voice => voice.name.includes('Apple'),
+            
+            // Other natural voices
+            voice => voice.name.includes('Natural') || voice.name.includes('Enhanced'),
+            voice => voice.name.includes('Premium'),
+            voice => voice.name.includes('Neural'),
+            
+            // Fallback to any English voice
+            voice => voice.lang.startsWith('en')
+        ];
+        
+        // Find the best available voice
+        for (const preference of voicePreferences) {
+            selectedVoice = voices.find(voice => 
+                voice.lang.startsWith('en') && preference(voice)
+            );
+            if (selectedVoice) break;
+        }
+        
+        if (selectedVoice) {
+            this.currentUtterance.voice = selectedVoice;
+            console.log('Using voice:', selectedVoice.name);
+        } else {
+            console.log('Using default voice');
         }
 
         // Event handlers
