@@ -5,6 +5,7 @@ class TextSimplifier {
         this.isProcessing = false;
         this.speechSynthesis = window.speechSynthesis;
         this.currentUtterance = null;
+        this.isManuallyStopping = false;
         
         this.initializeElements();
         this.attachEventListeners();
@@ -40,14 +41,27 @@ class TextSimplifier {
     attachEventListeners() {
         // Main functionality
         this.simplifyBtn.addEventListener('click', () => this.simplifyText());
-        this.inputText.addEventListener('keydown', (e) => this.handleInputKeydown(e));
+        
+        // Temporarily disable keydown listener to test
+        // this.inputText.addEventListener('keydown', (e) => this.handleInputKeydown(e));
+        
+        // Remove the input event listeners that might be interfering
+        // this.inputText.addEventListener('input', (e) => {
+        //     // Allow normal text input without any interference
+        //     return true;
+        // });
+        
+        // this.outputText.addEventListener('input', (e) => {
+        //     // Allow normal text input without any interference
+        //     return true;
+        // });
         
         // Dyslexia toggle
         this.dyslexiaToggle.addEventListener('click', () => this.toggleDyslexiaMode());
         
         // Text-to-Speech
-        this.ttsInputBtn.addEventListener('click', () => this.speakText(this.inputText.value, 'input'));
-        this.ttsOutputBtn.addEventListener('click', () => this.speakText(this.outputText.value, 'output'));
+        this.ttsInputBtn.addEventListener('click', () => this.handleTTSButtonClick('input'));
+        this.ttsOutputBtn.addEventListener('click', () => this.handleTTSButtonClick('output'));
         
         // Action buttons
         this.clearInputBtn.addEventListener('click', () => this.clearText(this.inputText));
@@ -60,14 +74,14 @@ class TextSimplifier {
         this.infoBtn.addEventListener('click', () => this.showTooltip());
         this.closeTooltipBtn.addEventListener('click', () => this.hideTooltip());
         
-        // Close tooltip on outside click
-        document.addEventListener('click', (e) => {
-            if (!this.infoTooltip.contains(e.target) && !this.infoBtn.contains(e.target)) {
-                this.hideTooltip();
-            }
-        });
+        // Close tooltip on outside click - temporarily disabled to test
+        // document.addEventListener('click', (e) => {
+        //     if (!this.infoTooltip.contains(e.target) && !this.infoBtn.contains(e.target)) {
+        //         this.hideTooltip();
+        //     }
+        // });
         
-        // Keyboard shortcuts
+        // Keyboard shortcuts - only enable speech stop shortcut
         document.addEventListener('keydown', (e) => this.handleGlobalKeydown(e));
         
         // Stop speech when page is hidden
@@ -112,7 +126,6 @@ class TextSimplifier {
         
         if (!inputText) {
             this.showStatus('Please enter some text to simplify.', 'warning');
-            this.inputText.focus();
             return;
         }
 
@@ -141,7 +154,7 @@ class TextSimplifier {
             if (data.simplified_text) {
                 this.outputText.value = data.simplified_text;
                 this.showStatus('Text simplified successfully!', 'success');
-                this.outputText.focus();
+                // Don't automatically focus output - let user continue typing in input if needed
                 
                 // Auto-scroll to output
                 this.outputText.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -180,6 +193,16 @@ class TextSimplifier {
         // Update button text
         const buttonText = this.dyslexiaToggle.querySelector('span');
         buttonText.textContent = this.isDyslexiaMode ? 'Dyslexia-Friendly ✓' : 'Dyslexia-Friendly';
+    }
+
+    handleTTSButtonClick(type) {
+        // Check if speech is currently playing
+        if (this.speechSynthesis.speaking) {
+            this.stopSpeech();
+        } else {
+            const text = type === 'input' ? this.inputText.value : this.outputText.value;
+            this.speakText(text, type);
+        }
     }
 
     speakText(text, type) {
@@ -224,13 +247,18 @@ class TextSimplifier {
             this.showStatus(`Finished reading ${type} text`, 'success');
             this.updateTTSButton(type, false);
             this.currentUtterance = null;
+            this.isManuallyStopping = false; // Reset the flag
         };
 
         this.currentUtterance.onerror = (event) => {
             console.error('Speech synthesis error:', event);
-            this.showStatus('Error reading text', 'error');
+            // Only show error message if we're not manually stopping
+            if (!this.isManuallyStopping) {
+                this.showStatus('Error reading text', 'error');
+            }
             this.updateTTSButton(type, false);
             this.currentUtterance = null;
+            this.isManuallyStopping = false; // Reset the flag
         };
 
         this.speechSynthesis.speak(this.currentUtterance);
@@ -238,7 +266,9 @@ class TextSimplifier {
 
     stopSpeech() {
         if (this.speechSynthesis.speaking) {
+            this.isManuallyStopping = true;
             this.speechSynthesis.cancel();
+            this.showStatus('Stopped reading aloud', 'info');
         }
         this.currentUtterance = null;
         this.updateTTSButton('input', false);
@@ -265,7 +295,7 @@ class TextSimplifier {
 
     clearText(textElement) {
         textElement.value = '';
-        textElement.focus();
+        // Don't automatically focus - let user decide where to focus
         this.showStatus('Text cleared', 'info');
     }
 
@@ -364,24 +394,21 @@ class TextSimplifier {
             e.preventDefault();
             this.simplifyText();
         }
+        // Don't interfere with normal typing
+        return true;
     }
 
     handleGlobalKeydown(e) {
-        // Escape to close tooltip
-        if (e.key === 'Escape') {
-            this.hideTooltip();
-        }
-        
-        // Ctrl/Cmd + K to toggle dyslexia mode
-        if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-            e.preventDefault();
-            this.toggleDyslexiaMode();
-        }
-        
+        // Only handle speech stop shortcut to avoid interfering with text input
         // Ctrl/Cmd + Shift + S to stop speech
         if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'S') {
             e.preventDefault();
             this.stopSpeech();
+        }
+        
+        // Escape to close tooltip (only if tooltip is open)
+        if (e.key === 'Escape' && this.infoTooltip.classList.contains('show')) {
+            this.hideTooltip();
         }
     }
 }
