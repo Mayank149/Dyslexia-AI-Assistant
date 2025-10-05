@@ -1,0 +1,14 @@
+# T5 Text Simplifier - Python Dependencies
+
+# Web Framework
+Flask
+Flask-CORS
+
+# Machine Learning
+torch
+transformers
+tokenizers
+
+# Additional utilities
+numpy
+requests

@@ -1,0 +1,416 @@
+// T5 Text Simplifier - JavaScript Functionality
+class TextSimplifier {
+    constructor() {
+        this.isDyslexiaMode = false;
+        this.isProcessing = false;
+        this.speechSynthesis = window.speechSynthesis;
+        this.currentUtterance = null;
+        
+        this.initializeElements();
+        this.attachEventListeners();
+        this.initializeTooltip();
+        this.checkSpeechSupport();
+    }
+
+    initializeElements() {
+        // Main elements
+        this.inputText = document.getElementById('inputText');
+        this.outputText = document.getElementById('outputText');
+        this.simplifyBtn = document.getElementById('simplifyBtn');
+        this.statusMessage = document.getElementById('statusMessage');
+        
+        // Control buttons
+        this.dyslexiaToggle = document.getElementById('dyslexiaToggle');
+        this.ttsInputBtn = document.getElementById('ttsInput');
+        this.ttsOutputBtn = document.getElementById('ttsOutput');
+        
+        // Action buttons
+        this.clearInputBtn = document.getElementById('clearInput');
+        this.clearOutputBtn = document.getElementById('clearOutput');
+        this.copyInputBtn = document.getElementById('copyInput');
+        this.copyOutputBtn = document.getElementById('copyOutput');
+        this.downloadOutputBtn = document.getElementById('downloadOutput');
+        
+        // Info elements
+        this.infoBtn = document.querySelector('.info-btn');
+        this.infoTooltip = document.getElementById('infoTooltip');
+        this.closeTooltipBtn = document.querySelector('.close-tooltip');
+    }
+
+    attachEventListeners() {
+        // Main functionality
+        this.simplifyBtn.addEventListener('click', () => this.simplifyText());
+        this.inputText.addEventListener('keydown', (e) => this.handleInputKeydown(e));
+        
+        // Dyslexia toggle
+        this.dyslexiaToggle.addEventListener('click', () => this.toggleDyslexiaMode());
+        
+        // Text-to-Speech
+        this.ttsInputBtn.addEventListener('click', () => this.speakText(this.inputText.value, 'input'));
+        this.ttsOutputBtn.addEventListener('click', () => this.speakText(this.outputText.value, 'output'));
+        
+        // Action buttons
+        this.clearInputBtn.addEventListener('click', () => this.clearText(this.inputText));
+        this.clearOutputBtn.addEventListener('click', () => this.clearText(this.outputText));
+        this.copyInputBtn.addEventListener('click', () => this.copyToClipboard(this.inputText.value, 'Input text'));
+        this.copyOutputBtn.addEventListener('click', () => this.copyToClipboard(this.outputText.value, 'Simplified text'));
+        this.downloadOutputBtn.addEventListener('click', () => this.downloadText());
+        
+        // Info tooltip
+        this.infoBtn.addEventListener('click', () => this.showTooltip());
+        this.closeTooltipBtn.addEventListener('click', () => this.hideTooltip());
+        
+        // Close tooltip on outside click
+        document.addEventListener('click', (e) => {
+            if (!this.infoTooltip.contains(e.target) && !this.infoBtn.contains(e.target)) {
+                this.hideTooltip();
+            }
+        });
+        
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => this.handleGlobalKeydown(e));
+        
+        // Stop speech when page is hidden
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                this.stopSpeech();
+            }
+        });
+    }
+
+    initializeTooltip() {
+        // Add backdrop for tooltip
+        const backdrop = document.createElement('div');
+        backdrop.className = 'tooltip-backdrop';
+        backdrop.style.cssText = `
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 999;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+        `;
+        document.body.appendChild(backdrop);
+        this.tooltipBackdrop = backdrop;
+    }
+
+    checkSpeechSupport() {
+        if (!this.speechSynthesis) {
+            this.ttsInputBtn.disabled = true;
+            this.ttsOutputBtn.disabled = true;
+            this.ttsInputBtn.title = 'Text-to-speech not supported in this browser';
+            this.ttsOutputBtn.title = 'Text-to-speech not supported in this browser';
+        }
+    }
+
+    async simplifyText() {
+        const inputText = this.inputText.value.trim();
+        
+        if (!inputText) {
+            this.showStatus('Please enter some text to simplify.', 'warning');
+            this.inputText.focus();
+            return;
+        }
+
+        if (this.isProcessing) {
+            return;
+        }
+
+        this.setProcessingState(true);
+        this.showStatus('Simplifying your text...', 'info');
+
+        try {
+            const response = await fetch('/simplify', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ text: inputText })
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+
+            const data = await response.json();
+            
+            if (data.simplified_text) {
+                this.outputText.value = data.simplified_text;
+                this.showStatus('Text simplified successfully!', 'success');
+                this.outputText.focus();
+                
+                // Auto-scroll to output
+                this.outputText.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            } else {
+                throw new Error('No simplified text received from server');
+            }
+
+        } catch (error) {
+            console.error('Error simplifying text:', error);
+            this.showStatus('Failed to simplify text. Please try again.', 'error');
+        } finally {
+            this.setProcessingState(false);
+        }
+    }
+
+    setProcessingState(isProcessing) {
+        this.isProcessing = isProcessing;
+        this.simplifyBtn.disabled = isProcessing;
+        
+        if (isProcessing) {
+            this.simplifyBtn.classList.add('loading');
+        } else {
+            this.simplifyBtn.classList.remove('loading');
+        }
+    }
+
+    toggleDyslexiaMode() {
+        this.isDyslexiaMode = !this.isDyslexiaMode;
+        document.body.classList.toggle('dyslexia-friendly', this.isDyslexiaMode);
+        
+        this.dyslexiaToggle.setAttribute('aria-pressed', this.isDyslexiaMode);
+        
+        const status = this.isDyslexiaMode ? 'enabled' : 'disabled';
+        this.showStatus(`Dyslexia-friendly formatting ${status}`, 'info');
+        
+        // Update button text
+        const buttonText = this.dyslexiaToggle.querySelector('span');
+        buttonText.textContent = this.isDyslexiaMode ? 'Dyslexia-Friendly ✓' : 'Dyslexia-Friendly';
+    }
+
+    speakText(text, type) {
+        if (!this.speechSynthesis) {
+            this.showStatus('Text-to-speech is not supported in this browser', 'warning');
+            return;
+        }
+
+        if (!text.trim()) {
+            this.showStatus(`No ${type} text to read`, 'warning');
+            return;
+        }
+
+        // Stop any current speech
+        this.stopSpeech();
+
+        this.currentUtterance = new SpeechSynthesisUtterance(text);
+        
+        // Configure speech settings
+        this.currentUtterance.rate = 0.9;
+        this.currentUtterance.pitch = 1;
+        this.currentUtterance.volume = 0.8;
+        
+        // Try to use a natural voice
+        const voices = this.speechSynthesis.getVoices();
+        const naturalVoice = voices.find(voice => 
+            voice.lang.startsWith('en') && 
+            (voice.name.includes('Natural') || voice.name.includes('Enhanced'))
+        );
+        
+        if (naturalVoice) {
+            this.currentUtterance.voice = naturalVoice;
+        }
+
+        // Event handlers
+        this.currentUtterance.onstart = () => {
+            this.showStatus(`Reading ${type} text...`, 'info');
+            this.updateTTSButton(type, true);
+        };
+
+        this.currentUtterance.onend = () => {
+            this.showStatus(`Finished reading ${type} text`, 'success');
+            this.updateTTSButton(type, false);
+            this.currentUtterance = null;
+        };
+
+        this.currentUtterance.onerror = (event) => {
+            console.error('Speech synthesis error:', event);
+            this.showStatus('Error reading text', 'error');
+            this.updateTTSButton(type, false);
+            this.currentUtterance = null;
+        };
+
+        this.speechSynthesis.speak(this.currentUtterance);
+    }
+
+    stopSpeech() {
+        if (this.speechSynthesis.speaking) {
+            this.speechSynthesis.cancel();
+        }
+        this.currentUtterance = null;
+        this.updateTTSButton('input', false);
+        this.updateTTSButton('output', false);
+    }
+
+    updateTTSButton(type, isSpeaking) {
+        const button = type === 'input' ? this.ttsInputBtn : this.ttsOutputBtn;
+        const icon = button.querySelector('i');
+        const text = button.querySelector('span');
+        
+        if (isSpeaking) {
+            icon.className = 'fas fa-stop';
+            text.textContent = 'Stop';
+            button.style.backgroundColor = 'var(--error-color)';
+            button.style.color = 'white';
+        } else {
+            icon.className = 'fas fa-volume-up';
+            text.textContent = `Read ${type === 'input' ? 'Input' : 'Output'}`;
+            button.style.backgroundColor = '';
+            button.style.color = '';
+        }
+    }
+
+    clearText(textElement) {
+        textElement.value = '';
+        textElement.focus();
+        this.showStatus('Text cleared', 'info');
+    }
+
+    async copyToClipboard(text, type) {
+        if (!text.trim()) {
+            this.showStatus(`No ${type.toLowerCase()} to copy`, 'warning');
+            return;
+        }
+
+        try {
+            await navigator.clipboard.writeText(text);
+            this.showStatus(`${type} copied to clipboard!`, 'success');
+        } catch (error) {
+            console.error('Failed to copy text:', error);
+            // Fallback for older browsers
+            this.fallbackCopyToClipboard(text, type);
+        }
+    }
+
+    fallbackCopyToClipboard(text, type) {
+        const textArea = document.createElement('textarea');
+        textArea.value = text;
+        textArea.style.position = 'fixed';
+        textArea.style.left = '-999999px';
+        textArea.style.top = '-999999px';
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        
+        try {
+            document.execCommand('copy');
+            this.showStatus(`${type} copied to clipboard!`, 'success');
+        } catch (error) {
+            console.error('Fallback copy failed:', error);
+            this.showStatus('Failed to copy text', 'error');
+        }
+        
+        document.body.removeChild(textArea);
+    }
+
+    downloadText() {
+        const text = this.outputText.value.trim();
+        
+        if (!text) {
+            this.showStatus('No simplified text to download', 'warning');
+            return;
+        }
+
+        const blob = new Blob([text], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        
+        a.href = url;
+        a.download = `simplified-text-${new Date().toISOString().split('T')[0]}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        
+        this.showStatus('Text downloaded successfully!', 'success');
+    }
+
+    showTooltip() {
+        this.infoTooltip.classList.add('show');
+        this.tooltipBackdrop.style.pointerEvents = 'auto';
+        this.tooltipBackdrop.style.opacity = '1';
+        this.infoTooltip.setAttribute('aria-hidden', 'false');
+        
+        // Focus management
+        this.closeTooltipBtn.focus();
+    }
+
+    hideTooltip() {
+        this.infoTooltip.classList.remove('show');
+        this.tooltipBackdrop.style.pointerEvents = 'none';
+        this.tooltipBackdrop.style.opacity = '0';
+        this.infoTooltip.setAttribute('aria-hidden', 'true');
+        
+        // Return focus to info button
+        this.infoBtn.focus();
+    }
+
+    showStatus(message, type = 'info') {
+        this.statusMessage.textContent = message;
+        this.statusMessage.className = `status-message ${type} show`;
+        
+        // Auto-hide after 4 seconds
+        setTimeout(() => {
+            this.statusMessage.classList.remove('show');
+        }, 4000);
+    }
+
+    handleInputKeydown(e) {
+        // Ctrl/Cmd + Enter to simplify
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            e.preventDefault();
+            this.simplifyText();
+        }
+    }
+
+    handleGlobalKeydown(e) {
+        // Escape to close tooltip
+        if (e.key === 'Escape') {
+            this.hideTooltip();
+        }
+        
+        // Ctrl/Cmd + K to toggle dyslexia mode
+        if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+            e.preventDefault();
+            this.toggleDyslexiaMode();
+        }
+        
+        // Ctrl/Cmd + Shift + S to stop speech
+        if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'S') {
+            e.preventDefault();
+            this.stopSpeech();
+        }
+    }
+}
+
+// Initialize the application when DOM is loaded
+document.addEventListener('DOMContentLoaded', () => {
+    new TextSimplifier();
+    
+    // Show welcome message
+    setTimeout(() => {
+        const statusMessage = document.getElementById('statusMessage');
+        statusMessage.textContent = 'Welcome! Enter your text and click "Simplify Text" to get started.';
+        statusMessage.className = 'status-message success show';
+        
+        setTimeout(() => {
+            statusMessage.classList.remove('show');
+        }, 5000);
+    }, 1000);
+});
+
+// Service Worker registration for offline functionality (optional)
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/static/js/sw.js')
+            .then(registration => {
+                console.log('SW registered: ', registration);
+            })
+            .catch(registrationError => {
+                console.log('SW registration failed: ', registrationError);
+            });
+    });
+}
